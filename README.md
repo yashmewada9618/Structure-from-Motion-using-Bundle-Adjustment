@@ -30,7 +30,7 @@ Now the measurement variable $\mathbf{z}$ is given by:
 ```math
 $$
 \begin{equation}
-    \mathbf{z} = h \left( \mathbf{u}_{ij}, \mathbf{X}_j \right) 
+    \mathbf{z} = h \left( \mathbf{u}_{ij}, \mathbf{X}_j \right)
 \end{equation}
 $$
 ```
@@ -92,16 +92,16 @@ $$
 $$
 ```
 
-Dealing with this Hessian matrix is computationally expensive, as even for a small number of poses this matrix can get dense. So we use the Schur Complement to reduce the size of the Hessian matrix or make it sparse without losing any information. 
+Dealing with this Hessian matrix is computationally expensive, as even for a small number of poses this matrix can get dense. So we use the Schur Complement to reduce the size of the Hessian matrix or make it sparse without losing any information.
 
 Read more about Bundle Adjustment [here](https://www.cs.cmu.edu/~kaess/vslam_cvpr14/media/VSLAM-Tutorial-CVPR14-A13-BundleAdjustment.pdf).
 
-This repo contains the code for the above-mentioned title. As it was difficult to write and visualize the results in the `.ipynb` file, the complete working code is written in the [main.py](https://gitlab.com/mewada.y/eece7150/-/blob/main/HW5/Scripts/main.py?ref_type=heads) file. Below is the output I got using bundle adjustment. The 3D structure somewhat resembles that of Buddha. The optimizer tried to minimize the reprojection error upto 420 pixels which is still more as the 3D points are scaled. 
+This repo contains the code for the above-mentioned title. As it was difficult to write and visualize the results in the `.ipynb` file, the complete working code is written in the [main.py](https://gitlab.com/mewada.y/eece7150/-/blob/main/HW5/Scripts/main.py?ref_type=heads) file. Below is the output I got using bundle adjustment. The 3D structure somewhat resembles that of Buddha. The optimizer tried to minimize the reprojection error upto 420 pixels which is still more as the 3D points are scaled.
 
 
 # Output
 <img src="Outputs/BA.png" alt="After_BA" width="700"/>
-<img src="Outputs/compare.png" alt="Comparision" width="700"/>
+<img src="Outputs/compare.png" alt="Comparison" width="700"/>
 <img src="Outputs/CameraPosesComparision.png" alt="Camposes" width="700"/>
 
 # How 3D points are obtained in this code?
@@ -125,3 +125,6 @@ So the steps followed for creating the 3D points are as follows:
 3. The above steps are repeated for all the pairs of images. And finally, Bundle Adjustment is performed using the `gtsam` library.
 
 The graph optimization was able to reduce the pixel reprojection error from 1400 to 600 pixels, which is still more. The reason for this is that the 3D points are scaled. The 3D points are scaled because the camera poses are obtained using `cv2.solvePnPRansac()` which gives the camera pose up to a scale factor. So the 3D points are scaled. The graph optimization tries to minimize the reprojection error by adjusting the camera poses and the 3D points. However, as the 3D points are scaled, the optimizer is not able to reduce the reprojection error below 600 pixels.
+
+# References
+Certain bits of this code have been taken from Aniket's Code.
