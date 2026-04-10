@@ -21,17 +21,16 @@
 #
 #
 
+import math
+import os
+
+import cv2
+import gtsam
+import matplotlib.cm as cm
+
 # %%
 import numpy as np
-import cv2
-import os
-import math
 import open3d as o3d
-from matplotlib import pyplot as plt
-from skimage.feature import daisy, match_descriptors
-from mpl_toolkits.mplot3d.art3d import Poly3DCollection
-import gtsam
-from gtsam import symbol_shorthand
 from gtsam import (
     Cal3_S2,
     DoglegOptimizer,
@@ -39,15 +38,18 @@ from gtsam import (
     Marginals,
     NonlinearFactorGraph,
     PinholeCameraCal3_S2,
-    Point3,
     Point2,
+    Point3,
     Pose3,
     PriorFactorPoint3,
     PriorFactorPose3,
     Rot3,
     Values,
+    symbol_shorthand,
 )
-import matplotlib.cm as cm
+from matplotlib import pyplot as plt
+from mpl_toolkits.mplot3d.art3d import Poly3DCollection
+from skimage.feature import daisy, match_descriptors
 
 """
 Author: Yash Mewada
@@ -127,7 +129,9 @@ class hw5:
         elif detector == "SIFT":
             #
             featureDetector = cv2.SIFT_create(
-                nfeatures=5000, nOctaveLayers=3, contrastThreshold=0.04,
+                nfeatures=5000,
+                nOctaveLayers=3,
+                contrastThreshold=0.04,
             )
             kp1, des1 = featureDetector.detectAndCompute(img1, None)
             kp2, des2 = featureDetector.detectAndCompute(img2, None)
@@ -572,9 +576,9 @@ class hw5:
             # triangulate the 3D points
             pts3d, kp1, kp2 = self.triangulatePoints(kp1, kp2, P1, P2)
             # self.update3dpc(i, pts3d, kp1, kp2)
-            self.struc3Dpts["l"+str(i)] = pts3d
-            self.struc3Dpts["x"+str(i)+"1"] = kp1.tolist()
-            self.struc3Dpts["x"+str(i)+"2"] = kp2.tolist()
+            self.struc3Dpts["l" + str(i)] = pts3d
+            self.struc3Dpts["x" + str(i) + "1"] = kp1.tolist()
+            self.struc3Dpts["x" + str(i) + "2"] = kp2.tolist()
             prevkeypts = kp2
             print("----------------------------")
             j += 1

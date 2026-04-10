@@ -21,18 +21,20 @@
 #
 #
 
+import math
+import os
+
+import cv2
+import gtsam
+import gtsam.utils.plot as gtsam_plot
+import matplotlib.cm as cm
+
 # %%
 import numpy as np
-import cv2
-import os
-import math
 import open3d as o3d
 from matplotlib import pyplot as plt
-from skimage.feature import daisy, match_descriptors
 from mpl_toolkits.mplot3d.art3d import Poly3DCollection
-import gtsam
-import matplotlib.cm as cm
-import gtsam.utils.plot as gtsam_plot
+from skimage.feature import daisy, match_descriptors
 
 """
 Author: Yash Mewada
@@ -112,7 +114,9 @@ class hw5:
         elif detector == "SIFT":
             #
             featureDetector = cv2.SIFT_create(
-                nfeatures=5000, nOctaveLayers=3, contrastThreshold=0.04,
+                nfeatures=5000,
+                nOctaveLayers=3,
+                contrastThreshold=0.04,
             )
             kp1, des1 = featureDetector.detectAndCompute(img1, None)
             kp2, des2 = featureDetector.detectAndCompute(img2, None)
@@ -125,7 +129,8 @@ class hw5:
                 if m[0].distance / m[1].distance < 0.75:  # Using Lowe's ratio test
                     goodkp2.append(kp2[m[0].trainIdx].pt)
                     goodkp1.append(kp1[m[0].queryIdx].pt)
-            goodkp1 = np.array(goodkp1);goodkp2 = np.array(goodkp2)
+            goodkp1 = np.array(goodkp1)
+            goodkp2 = np.array(goodkp2)
             # goodkp1 = self.nonMaxSuppression(goodkp1); goodkp2 = self.nonMaxSuppression(goodkp2)
 
         elif detector == "DAISY":
@@ -446,9 +451,9 @@ class hw5:
         print("[+] Number of 3d points: ", len(mpts3d))
         common_pts = np.array(common_pts, dtype=np.float32)
         mpts3d = np.array(mpts3d, dtype=np.float32)
-        
+
         assert len(common_pts) == len(mpts3d)
-        
+
         return common_pts, mpts3d, mIndices
 
     def find3dpt(self, pt3, idx):
@@ -463,7 +468,7 @@ class hw5:
                 continue
         return False, None
 
-    def find2dpt(self, pt2, idx,f):
+    def find2dpt(self, pt2, idx, f):
         """
         Find if the 2d point is already present in the point cloud
         """
@@ -485,18 +490,18 @@ class hw5:
         newkp1 = []
         for i, pt3d in enumerate(pts3d):
             found3d, ind = self.find3dpt(pt3d, idx)
-            found2d, ind2 = self.find2dpt(kp2[i], idx,2)
-            found2d1, ind21 = self.find2dpt(kp1[i], idx,1)
+            found2d, ind2 = self.find2dpt(kp2[i], idx, 2)
+            found2d1, ind21 = self.find2dpt(kp1[i], idx, 1)
             if not found3d:
                 newpts3d.append(pt3d)
             elif found3d:
                 self.struc3Dpts["l" + str(idx)][ind].append(pt3d)
-            
+
             if not found2d:
                 newkp2.append(kp2[i])
             elif found2d:
                 self.struc3Dpts["x" + str(idx) + "2"][ind2].append(kp2[i])
-            
+
             if not found2d1:
                 newkp1.append(kp1[i])
             elif found2d1:
@@ -605,40 +610,44 @@ class hw5:
             T = self.getTmatrix(R, t)
         return T
 
-    def printFactorGraph(self, graph,est,X):
+    def printFactorGraph(self, graph, est, X):
         """
         Print the factor graph
         """
-        
+
         for i in range(est.size()):
-            gtsam_plot.plot_pose3(X(i),est.atPose3(i))
+            gtsam_plot.plot_pose3(X(i), est.atPose3(i))
         # Plot the edges
         for i in range(1, graph.size()):
             key1, key2 = graph.at(i).keys()
             pose1 = est.atPose2(key1)
             pose2 = est.atPose2(key2)
-            plt.plot([pose1.x(), pose2.x()], [pose1.y(), pose2.y()], color='blue')
-        
+            plt.plot([pose1.x(), pose2.x()], [pose1.y(), pose2.y()], color="blue")
+
         plt.title("Factor Graph")
         plt.show()
-        
+
     def optimize(self):
-        
+
         L = gtsam.symbol_shorthand.L
         X = gtsam.symbol_shorthand.X
-        
+
         # Set the Cam matrix in factor graph
-        K = gtsam.Cal3_S2(self.K[0,0],self.K[1,1],0,self.K[0,2],self.K[1,2])
-        
+        K = gtsam.Cal3_S2(self.K[0, 0], self.K[1, 1], 0, self.K[0, 2], self.K[1, 2])
+
         # Create the factor graph
         graph = gtsam.NonlinearFactorGraph()
-        
+
         # set the noise model on the pose and landmark factor
         measurement_noise = gtsam.noiseModel.Isotropic.Sigma(2, 20.0)
-        poseNoise = gtsam.noiseModel.Diagonal.Sigmas(np.array([0.3, 0.3, 0.3,0.1,0.1,0.1]))
-        factor = gtsam.PriorFactorPose3(X(0), gtsam.Pose3(self.struc3Dpts["tw0"]), poseNoise)
+        poseNoise = gtsam.noiseModel.Diagonal.Sigmas(
+            np.array([0.3, 0.3, 0.3, 0.1, 0.1, 0.1])
+        )
+        factor = gtsam.PriorFactorPose3(
+            X(0), gtsam.Pose3(self.struc3Dpts["tw0"]), poseNoise
+        )
         graph.push_back(factor)
-        
+
         # Loop over the struc3Dpts and add the factors to the graph
         # for i, (key, value) in enumerate(self.struc3Dpts.items()):
         #     if key[0] == "x":
@@ -649,16 +658,18 @@ class hw5:
         #                 pt, measurement_noise, X(j), L(i), K
         #             )
         #             graph.push_back(factor)
-        
+
         # Create the initial estimate to the graph
         # Add the landmark noise
         pts3dNoise = gtsam.noiseModel.Isotropic.Sigma(3, 1.0)
-        factor = gtsam.PriorFactorPoint3(L(0), gtsam.Point3(self.struc3Dpts["l0"][0]), pts3dNoise)
+        factor = gtsam.PriorFactorPoint3(
+            L(0), gtsam.Point3(self.struc3Dpts["l0"][0]), pts3dNoise
+        )
         graph.push_back(factor)
-        
+
         initialEstimate = gtsam.Values()
         # initialEstimate.insert(X(0), gtsam.Pose3(self.struc3Dpts["tw0"]))
-        
+
         # Insert camera poses and 3d points
         k = 0
         l = 0
@@ -667,10 +678,11 @@ class hw5:
         for i, (key, value) in enumerate(self.struc3Dpts.items()):
             # print(s, key[0], key, '**************')
             if (key[0] == "x" and key[-1] == "1") or (key == "x222"):
-                print("len of 2dpts: ",len(value)," l: ", l , " s: ",s)
+                print("len of 2dpts: ", len(value), " l: ", l, " s: ", s)
                 for pt in value:
                     factor = gtsam.GenericProjectionFactorCal3_S2(
-                        pt, measurement_noise, X(s), L(l), K)
+                        pt, measurement_noise, X(s), L(l), K
+                    )
                     graph.push_back(factor)
                     l += 1
                 s += 1
@@ -679,24 +691,24 @@ class hw5:
                 initialEstimate.insert(X(j), gtsam.Pose3(value))
             if key[0] == "l":
                 # print("len of 3dpts: ",len(value))
-                print("len of 3dpts: ",len(value)," k: ",k," p: ",p)
+                print("len of 3dpts: ", len(value), " k: ", k, " p: ", p)
                 for pt in value:
                     initialEstimate.insert(L(k), gtsam.Point3(pt))
                     k += 1
                 p += 1
-                
+
         # for i, (key, value) in enumerate(self.struc3Dpts.items()):
-            
+
         #     # if key == "x222":
-    
+
         # for i, (key, value) in enumerate(self.struc3Dpts.items()):
-        
-            #     for pt in value:
-            #         factor = gtsam.GenericProjectionFactorCal3_S2(
-            #             pt, measurement_noise, X(23), L(l), K)
-            #         graph.push_back(factor)
-            #         l += 1
-              
+
+        #     for pt in value:
+        #         factor = gtsam.GenericProjectionFactorCal3_S2(
+        #             pt, measurement_noise, X(23), L(l), K)
+        #         graph.push_back(factor)
+        #         l += 1
+
         # Insert 3D points
         # k = 0
         # for i, (key, value) in enumerate(self.struc3Dpts.items()):
@@ -704,14 +716,14 @@ class hw5:
         #         for j, pt in enumerate(value):
         #             initialEstimate.insert(L(k), gtsam.Point3(pt))
         #             k += 1
-        
+
         # graph.print("Factor Graph:\n")
         # initialEstimate.print("Initial Estimate:\n")
         params = gtsam.LevenbergMarquardtParams()
         # params.setVerbosity("TERMINATION")
         optimizer = gtsam.LevenbergMarquardtOptimizer(graph, initialEstimate, params)
         res = optimizer.optimize()
-         
+
 
 # %% [markdown]
 # Here the algorithm used for estimating Fundamental Matrix is : **Normalized 8-point algorithm**. The reason for that is orders of magnitude difference between coloumn of data matrix; hence the Least Square yields to poor and time consuming results.
@@ -751,7 +763,7 @@ if __name__ == "__main__":
     #     marker="o",
     #     s=3,
     # )
-    
+
     # Now start the optimization process i.e Bundle Adjsutment
     hw5.optimize()
     # ax.set_xlabel("x")

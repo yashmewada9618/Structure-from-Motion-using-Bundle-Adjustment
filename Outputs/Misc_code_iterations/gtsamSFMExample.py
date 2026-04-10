@@ -13,14 +13,25 @@ import gtsam
 import matplotlib.pyplot as plt
 import numpy as np
 from gtsam import symbol_shorthand
+
 L = symbol_shorthand.L
 X = symbol_shorthand.X
 
+from gtsam import (
+    Cal3_S2,
+    DoglegOptimizer,
+    GenericProjectionFactorCal3_S2,
+    Marginals,
+    NonlinearFactorGraph,
+    PinholeCameraCal3_S2,
+    Point3,
+    Pose3,
+    PriorFactorPoint3,
+    PriorFactorPose3,
+    Rot3,
+    Values,
+)
 from gtsam.examples import SFMdata
-from gtsam import (Cal3_S2, DoglegOptimizer,
-                         GenericProjectionFactorCal3_S2, Marginals,
-                         NonlinearFactorGraph, PinholeCameraCal3_S2, Point3,
-                         Pose3, PriorFactorPoint3, PriorFactorPose3, Rot3, Values)
 from gtsam.utils import plot
 
 
@@ -64,15 +75,17 @@ def main():
 
     # Create the set of ground-truth poses
     poses = SFMdata.createPoses(K)
-    print('Poses: ', poses[0])
+    print("Poses: ", poses[0])
 
     # Create a factor graph
     graph = NonlinearFactorGraph()
 
     # Add a prior on pose x1. This indirectly specifies where the origin is.
     # 0.3 rad std on roll,pitch,yaw and 0.1m on x,y,z
-    pose_noise = gtsam.noiseModel.Diagonal.Sigmas(np.array([0.3, 0.3, 0.3, 0.1, 0.1, 0.1]))
-    print('Pose Noise: ', poses[0])
+    pose_noise = gtsam.noiseModel.Diagonal.Sigmas(
+        np.array([0.3, 0.3, 0.3, 0.1, 0.1, 0.1])
+    )
+    print("Pose Noise: ", poses[0])
     factor = PriorFactorPose3(X(0), poses[0], pose_noise)
     graph.push_back(factor)
 
@@ -81,16 +94,17 @@ def main():
         camera = PinholeCameraCal3_S2(pose, K)
         for j, point in enumerate(points):
             measurement = camera.project(point)
-            print('Measurement: ', measurement)
+            print("Measurement: ", measurement)
             factor = GenericProjectionFactorCal3_S2(
-                measurement, measurement_noise, X(i), L(j), K)
+                measurement, measurement_noise, X(i), L(j), K
+            )
             graph.push_back(factor)
 
     # Because the structure-from-motion problem has a scale ambiguity, the problem is still under-constrained
     # Here we add a prior on the position of the first landmark. This fixes the scale by indicating the distance
     # between the first camera and the first landmark. All other landmark positions are interpreted using this scale.
     point_noise = gtsam.noiseModel.Isotropic.Sigma(3, 0.1)
-    print('Point Noise: ', points[0])
+    print("Point Noise: ", points[0])
     factor = PriorFactorPoint3(L(0), points[0], point_noise)
     graph.push_back(factor)
     # graph.print('Factor Graph:\n')
@@ -99,23 +113,23 @@ def main():
     # Intentionally initialize the variables off from the ground truth
     initial_estimate = Values()
     for i, pose in enumerate(poses):
-        transformed_pose = pose.retract(0.1*np.random.randn(6,1))
+        transformed_pose = pose.retract(0.1 * np.random.randn(6, 1))
         initial_estimate.insert(X(i), transformed_pose)
     for j, point in enumerate(points):
-        transformed_point = point + 0.1*np.random.randn(3)
-        print('Transformed Point: ', transformed_point)
+        transformed_point = point + 0.1 * np.random.randn(3)
+        print("Transformed Point: ", transformed_point)
         initial_estimate.insert(L(j), transformed_point)
     # initial_estimate.print('Initial Estimates:\n')
 
     # Optimize the graph and print results
     params = gtsam.DoglegParams()
-    params.setVerbosity('TERMINATION')
+    params.setVerbosity("TERMINATION")
     optimizer = DoglegOptimizer(graph, initial_estimate, params)
-    print('Optimizing:')
+    print("Optimizing:")
     result = optimizer.optimize()
     # result.print('Final results:\n')
-    print('initial error = {}'.format(graph.error(initial_estimate)))
-    print('final error = {}'.format(graph.error(result)))
+    print("initial error = {}".format(graph.error(initial_estimate)))
+    print("final error = {}".format(graph.error(result)))
 
     marginals = Marginals(graph, result)
     plot.plot_3d_points(1, result, marginals=marginals)
@@ -123,5 +137,6 @@ def main():
     plot.set_axes_equal(1)
     plt.show()
 
-if __name__ == '__main__':
+
+if __name__ == "__main__":
     main()

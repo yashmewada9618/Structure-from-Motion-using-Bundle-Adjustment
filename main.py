@@ -1,20 +1,18 @@
-import numpy as np
-import cv2
-import os
+import argparse
 import math
-import open3d as o3d
-from matplotlib import pyplot as plt
-from skimage.feature import daisy, match_descriptors
-from mpl_toolkits.mplot3d.art3d import Poly3DCollection
+import os
+
+import cv2
 import gtsam
-import matplotlib.cm as cm
-import gtsam.utils.plot as gtsam_plot
+import numpy as np
+from matplotlib import pyplot as plt
+from mpl_toolkits.mplot3d.art3d import Poly3DCollection
+from skimage.feature import daisy, match_descriptors
 
 """
 Author: Yash Mewada
 Date: 10/26/2023
 """
-# Certain bits of this code have been taken from Aniket's Code
 
 
 class colors:
@@ -208,12 +206,11 @@ class hw5:
 
             max_inlier_count = 0
             best_model = None
-            bestError = math.inf
 
             prob_outlier = 0.5
             desired_prob = 0.95
 
-            total_data = np.column_stack((pts1, pts2))  ## [ A | Y]
+            total_data = np.column_stack((pts1, pts2))  # [ A | Y]
             data_size = len(total_data)
 
             # Adaptively determining the number of iterations
@@ -222,18 +219,22 @@ class hw5:
                 np.random.shuffle(total_data)
                 tempInliersPts = np.random.choice(data_size, num_sample, replace=False)
                 tempInliers = []
-                tempE = self.K.T @ F @ self.K
+                tempE = (
+                    self.K.T @ best_model @ self.K
+                    if best_model is not None
+                    else np.eye(3)
+                )
 
                 for i in tempInliersPts:
                     if i not in tempInliersPts:
-                        ditance = np.abs(np.matmul(pts2[i], tempE))
-                        if ditance < reProjThreshold:
+                        distance = np.abs(np.matmul(pts2[i], tempE))
+                        if distance < reProjThreshold:
                             tempInliers.append(i)
                 sample_data = total_data[:num_sample, :]
 
                 estimated_model = self.curve_fitting_model.fit(
                     sample_data[:, :-1], sample_data[:, -1:]
-                )  ## [a b c]
+                )  # [a b c]
 
                 # count the inliers within the threshold
                 y_cap = pts1.dot(estimated_model)
@@ -383,7 +384,7 @@ class hw5:
         """
         return self.K @ np.linalg.inv(T)[:3, :]
 
-    def get3Dpts(self, srcPmat, dstPmat, srcpts, dstpts):
+    def get3DptsFromPmat(self, srcPmat, dstPmat, srcpts, dstpts):
         """
         Get the 3D points from the projection matrix
         """
@@ -555,13 +556,6 @@ class hw5:
     def get3dptsforinit(self, images):
         final3D_pts = {}
         print("[+] Processing initial set of images")
-        r1 = np.eye(3)
-        t1 = np.zeros((3, 1))
-        totalR = []
-        totalT = []
-        totalR.append(r1)
-        totalT.append(t1)
-        keypoints = {}
 
         # Perform feature matching between the first two images
         _, kp1, kp2 = self.featureDetector(images[0], images[1], detector="SIFT")
@@ -657,13 +651,9 @@ class hw5:
         X,
     ):
         """
-        Print the factor graph based ion given marginal and values
+        Print the factor graph based on given marginal and values
         """
-        numofImages = 24
-
         # print(est.size())
-        totalR = []
-        totalT = []
         # for i in range(numofImages):
         #     gtsam_plot.plot_pose3(X(i), est.atPose3(X(i)))
         # # Plot the edges
@@ -707,8 +697,6 @@ class hw5:
         initialEstimate = gtsam.Values()
 
         # Insert camera poses and 3d points
-        k = 0
-        p = 0
         for i, pt in enumerate(self.cloud):
             origins = list(pt.pts2d.keys())
             initialEstimate.insert(L(i), gtsam.Point3(pt.pts3d))
@@ -730,7 +718,7 @@ class hw5:
         res = optimizer.optimize()
 
         print("Optimization complete")
-        print('initial error = {}'.format(graph.error(initialEstimate)))
+        print("initial error = {}".format(graph.error(initialEstimate)))
         print(f"{colors.BLUE}Converged Error: {colors.END}", graph.error(res))
 
         # Update the camera poses and 3d points
@@ -859,7 +847,19 @@ class hw5:
 
 
 if __name__ == "__main__":
-    dataset = "/home/yash/Documents/eece7150/HW5/Dataset/buddha_images/"
+    parser = argparse.ArgumentParser(
+        description="Structure from Motion using Bundle Adjustment"
+    )
+    parser.add_argument(
+        "--dataset",
+        type=str,
+        default=os.path.join(os.path.dirname(__file__), "Dataset", "buddha_images"),
+        help="Path to the dataset directory",
+    )
+    args = parser.parse_args()
+    dataset = args.dataset
+    if not dataset.endswith(os.sep):
+        dataset += os.sep
 
     hw5 = hw5(dataset)
     images = hw5.readImages()
